@@ -1,0 +1,41 @@
+# Serves GitHub Pages from two branches: main (the demo books) at the top, and public (the Lexicon's public shelf, written
+# by the bridge) under /lexicon/. The same file lives in both branches, so a push to either one updates the site.
+name: Pages
+on:
+  push:
+    branches: [main, public]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+      - name: Add the public shelf
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" public > /dev/null; then
+            git clone --quiet --depth 1 --branch public "https://github.com/${{ github.repository }}.git" shelf
+            rm -rf shelf/.git shelf/.github
+            mkdir -p site/lexicon
+            cp -a shelf/. site/lexicon/
+          fi
+          rm -rf site/.git site/.github
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
